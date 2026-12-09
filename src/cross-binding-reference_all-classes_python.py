@@ -85,7 +85,7 @@ for name in DATASETS:
     m, s, *_ = kf.predict(Xt, return_stdev=True)
     put(name, "fixed_mean", m)
     put(name, "fixed_stdev", s)
-    ll, grad, _ = kf.logLikelihoodFun(theta0.ravel(), True)
+    ll, grad = kf.logLikelihoodFun(theta0.ravel(), True)[:2]  # 1.x also returned the Hessian
     put(name, "llfun", ll)
     put(name, "llfun_grad", grad)
     suite.check_close(f"{name}: logLikelihood() == logLikelihoodFun(theta0)", kf.logLikelihood(), ll, rtol=1e-10)

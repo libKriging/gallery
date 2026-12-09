@@ -54,28 +54,35 @@ DATASETS <- c("branin", "hartmann3", "borehole")
 
 # %% [markdown]
 # ## 1. Same hyperparameters, same numbers
+#
+# libKriging >= 2.0 adds a small jitter to the correlation diagonal of noise-free fits
+# in `logLikelihoodFun` (not in the committed model used by `predict`): the comparison
+# with DiceKriging is exact only with that jitter off (`with_chol_jitter(0, ...)`;
+# without it the log-likelihood differs by ~1e-8 relative for `gauss`).
 
 # %%
-for (name in DATASETS) {
-  X <- read_data(name, "X"); y <- as.numeric(read_data(name, "y")); Xt <- read_data(name, "Xt")
-  d <- ncol(X)
-  colnames(X) <- colnames(Xt) <- paste0("x", 1:d)
-  for (kernel in c("gauss", "matern5_2", "matern3_2", "exp")) {
-    theta <- seq(0.2, 0.6, length.out = d)
-    k <- Kriging(y, X, kernel, optim = "none", parameters = list(theta = matrix(theta, nrow = 1), is_theta_estim = FALSE))
-    km0 <- km(~1, design = data.frame(X), response = y, covtype = kernel, coef.cov = theta,
-              coef.var = k$sigma2(), coef.trend = as.numeric(k$beta()), control = list(trace = FALSE))
-    # concentrated log-likelihood at theta (DiceKriging profiles sigma2 and beta the same way)
-    km_fit <- km(~1, design = data.frame(X), response = y, covtype = kernel, control = list(trace = FALSE))
-    ll_dk <- DiceKriging::logLikFun(theta, km_fit)
-    ll_lk <- logLikelihoodFun(k, matrix(theta, nrow = 1))$logLikelihood
-    check_close(s, sprintf("%s/%s: logLikelihood == DiceKriging logLikFun", name, kernel), ll_lk, ll_dk, rtol = 1e-8)
-    p_dk <- predict(km0, newdata = data.frame(Xt), type = "UK", checkNames = FALSE)
-    p_lk <- predict(k, Xt, return_stdev = TRUE)
-    check_close(s, sprintf("%s/%s: UK mean == DiceKriging", name, kernel), p_lk$mean, p_dk$mean, rtol = 1e-6, atol = 1e-8 * sd(y))
-    check_close(s, sprintf("%s/%s: UK stdev == DiceKriging", name, kernel), p_lk$stdev, p_dk$sd, rtol = 1e-5, atol = 1e-8 * sd(y))
+with_chol_jitter(0, {
+  for (name in DATASETS) {
+    X <- read_data(name, "X"); y <- as.numeric(read_data(name, "y")); Xt <- read_data(name, "Xt")
+    d <- ncol(X)
+    colnames(X) <- colnames(Xt) <- paste0("x", 1:d)
+    for (kernel in c("gauss", "matern5_2", "matern3_2", "exp")) {
+      theta <- seq(0.2, 0.6, length.out = d)
+      k <- Kriging(y, X, kernel, optim = "none", parameters = list(theta = matrix(theta, nrow = 1), is_theta_estim = FALSE))
+      km0 <- km(~1, design = data.frame(X), response = y, covtype = kernel, coef.cov = theta,
+                coef.var = k$sigma2(), coef.trend = as.numeric(k$beta()), control = list(trace = FALSE))
+      # concentrated log-likelihood at theta (DiceKriging profiles sigma2 and beta the same way)
+      km_fit <- km(~1, design = data.frame(X), response = y, covtype = kernel, control = list(trace = FALSE))
+      ll_dk <- DiceKriging::logLikFun(theta, km_fit)
+      ll_lk <- logLikelihoodFun(k, matrix(theta, nrow = 1))$logLikelihood
+      check_close(s, sprintf("%s/%s: logLikelihood == DiceKriging logLikFun", name, kernel), ll_lk, ll_dk, rtol = 1e-8)
+      p_dk <- predict(km0, newdata = data.frame(Xt), type = "UK", checkNames = FALSE)
+      p_lk <- predict(k, Xt, return_stdev = TRUE)
+      check_close(s, sprintf("%s/%s: UK mean == DiceKriging", name, kernel), p_lk$mean, p_dk$mean, rtol = 1e-6, atol = 1e-8 * sd(y))
+      check_close(s, sprintf("%s/%s: UK stdev == DiceKriging", name, kernel), p_lk$stdev, p_dk$sd, rtol = 1e-5, atol = 1e-8 * sd(y))
+    }
   }
-}
+})
 
 # %% [markdown]
 # ## 2. Default fits
