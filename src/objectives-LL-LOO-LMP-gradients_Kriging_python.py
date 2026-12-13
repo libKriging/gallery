@@ -156,32 +156,38 @@ for objective, getter in [("LL", "logLikelihood"), ("LOO", "leaveOneOut"), ("LMP
 # from the n−1 others, by the closed-form (Dubrule) formulas. An explicit refit
 # without point i, with θ and σ² fixed (β re-estimated, as in the formula), must
 # give the same mean.
+#
+# libKriging ≥ 2.0 adds a small jitter to the correlation diagonal of noise-free
+# fits in the objective functions (`leaveOneOutVec` included), not in the
+# committed model used by `predict`: the comparison is exact only with that jitter
+# off (`compat.chol_jitter(0)`; without it the gap is ~1e-6 relative).
 
 # %%
-for fname in ["branin", "hartmann3"]:
-    tf = TESTS[fname]
-    X, y, _, _ = design.dataset(tf, 20, seed=6)
-    for trend in ["constant", "linear"]:
-        k = lk.Kriging(y, X, "matern5_2", regmodel=trend)
-        theta, sigma2 = np.asarray(k.theta()).ravel(), float(k.sigma2())
-        m_loo, s_loo = (np.asarray(a).ravel() for a in k.leaveOneOutVec(theta))
-        m_ref, s_ref = np.zeros(len(y)), np.zeros(len(y))
-        for i in range(len(y)):
-            keep = np.arange(len(y)) != i
-            ki = lk.Kriging(y[keep], X[keep], "matern5_2", regmodel=trend, optim="none",
-                            parameters={"theta": theta.reshape(1, -1), "is_theta_estim": False,
-                                        "sigma2": sigma2, "is_sigma2_estim": False})
-            mi, si, *_ = ki.predict(X[i:i + 1], return_stdev=True)
-            m_ref[i], s_ref[i] = np.ravel(mi)[0], np.ravel(si)[0]
-        suite.check_close(f"{fname}/{trend}: leaveOneOutVec mean == explicit refits", m_loo, m_ref,
-                    rtol=1e-6, atol=1e-8 * np.std(y))
-        suite.check_close(f"{fname}/{trend}: leaveOneOutVec stdev == explicit refits", s_loo, s_ref,
-                    rtol=1e-4, atol=1e-8 * np.std(y), severity="warn")
-        # leaveOneOut() is the mean squared LOO error at the fitted theta
-        k_loo = lk.Kriging(y, X, "matern5_2", regmodel=trend, objective="LOO")
-        m2, _ = k_loo.leaveOneOutVec(np.asarray(k_loo.theta()).ravel())
-        suite.check_close(f"{fname}/{trend}: leaveOneOut() == mean squared LOO error", k_loo.leaveOneOut(),
-                    np.mean((np.ravel(m2) - y) ** 2), rtol=1e-6, severity="warn")
+with compat.chol_jitter(0):
+    for fname in ["branin", "hartmann3"]:
+        tf = TESTS[fname]
+        X, y, _, _ = design.dataset(tf, 20, seed=6)
+        for trend in ["constant", "linear"]:
+            k = lk.Kriging(y, X, "matern5_2", regmodel=trend)
+            theta, sigma2 = np.asarray(k.theta()).ravel(), float(k.sigma2())
+            m_loo, s_loo = (np.asarray(a).ravel() for a in k.leaveOneOutVec(theta))
+            m_ref, s_ref = np.zeros(len(y)), np.zeros(len(y))
+            for i in range(len(y)):
+                keep = np.arange(len(y)) != i
+                ki = lk.Kriging(y[keep], X[keep], "matern5_2", regmodel=trend, optim="none",
+                                parameters={"theta": theta.reshape(1, -1), "is_theta_estim": False,
+                                            "sigma2": sigma2, "is_sigma2_estim": False})
+                mi, si, *_ = ki.predict(X[i:i + 1], return_stdev=True)
+                m_ref[i], s_ref[i] = np.ravel(mi)[0], np.ravel(si)[0]
+            suite.check_close(f"{fname}/{trend}: leaveOneOutVec mean == explicit refits", m_loo, m_ref,
+                        rtol=1e-6, atol=1e-8 * np.std(y))
+            suite.check_close(f"{fname}/{trend}: leaveOneOutVec stdev == explicit refits", s_loo, s_ref,
+                        rtol=1e-4, atol=1e-8 * np.std(y), severity="warn")
+            # leaveOneOut() is the mean squared LOO error at the fitted theta
+            k_loo = lk.Kriging(y, X, "matern5_2", regmodel=trend, objective="LOO")
+            m2, _ = k_loo.leaveOneOutVec(np.asarray(k_loo.theta()).ravel())
+            suite.check_close(f"{fname}/{trend}: leaveOneOut() == mean squared LOO error", k_loo.leaveOneOut(),
+                        np.mean((np.ravel(m2) - y) ** 2), rtol=1e-6, severity="warn")
 
 # %% [markdown]
 # ## Multistart

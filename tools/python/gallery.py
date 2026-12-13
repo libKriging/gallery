@@ -10,7 +10,8 @@ Sections:
   1. test functions (``TESTS``, ``TestFunction``)
   2. designs of experiments (``design.lhs``, ``design.dataset``, ...)
   3. metrics (``metrics.rmse``, ``metrics.q2``, ``metrics.nlpd``, ...)
-  4. what the installed pylibkriging offers (``compat.has``, ``compat.version``)
+  4. what the installed pylibkriging offers (``compat.has``, ``compat.version``,
+     ``compat.chol_jitter``)
   5. checks and results (``Suite``: ``check``, ``check_close``, ``metric``, ``summary``, ...)
   6. persistence checks (``persistence.check``)
   7. shared datasets (``read_data``)
@@ -414,6 +415,29 @@ def _roundtrip(lk, k):
     return lk.load(f)
 
 
+@contextmanager
+def chol_jitter(value):
+    """Set ``LinearAlgebra.set_chol_jitter(value)`` inside a ``with`` block, then restore it.
+
+    libKriging 2.0 (#415) adds a fixed jitter (gauss 1e-9, matern5_2 1e-10) to the
+    correlation diagonal of noise-free fits, in the optimization and in the objective
+    functions (``logLikelihoodFun``, ``leaveOneOutVec``, ...); the committed model has none.
+    An exact comparison with an external reference (explicit refits, another package)
+    needs ``with compat.chol_jitter(0):``. No-op before 2.0 (no jitter, no setter).
+    """
+    import pylibkriging as lk
+    la = getattr(lk, "LinearAlgebra", None)
+    if la is None or not hasattr(la, "set_chol_jitter"):
+        yield
+        return
+    old = la.get_chol_jitter()
+    la.set_chol_jitter(value)
+    try:
+        yield
+    finally:
+        la.set_chol_jitter(old)
+
+
 def optional(module):
     """Import an optional comparison package, or return None."""
     try:
@@ -670,5 +694,5 @@ def read_data(name, stem):
 design = SimpleNamespace(lhs=lhs, sobol=sobol, uniform=uniform, dataset=dataset)
 metrics = SimpleNamespace(rmse=rmse, q2=q2, nlpd=nlpd, coverage=coverage, crps=crps, all_metrics=all_metrics,
                           finite_diff_grad=finite_diff_grad)
-compat = SimpleNamespace(version=version, has=has, optional=optional)
+compat = SimpleNamespace(version=version, has=has, optional=optional, chol_jitter=chol_jitter)
 persistence = SimpleNamespace(check=check_persistence)

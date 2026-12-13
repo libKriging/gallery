@@ -13,6 +13,7 @@
 #   suite_summary(s)                             end-of-notebook summary
 #   suite_finalize(s)                            write the CSV files, stop if an error-level check failed
 #   read_data(name, stem), rmse, q2, nlpd, coverage
+#   with_chol_jitter(value, expr)                evaluate expr with linalg_set_chol_jitter(value) (libKriging >= 2.0)
 #
 # Statuses: PASS, FAIL (error-level), WARN (warn-level), SKIP (feature absent from the
 # installed version), KNOWN (failing, listed in tools/known_issues.csv with its issue).
@@ -125,6 +126,21 @@ suite_finalize <- function(s) {
   if (length(failed) > 0)
     stop(sprintf("%d check(s) failed in %s: %s", length(failed), s$name, paste(head(failed, 20), collapse = "; ")))
   invisible(ch)
+}
+
+# ---- libKriging settings ---------------------------------------------------------------
+
+# libKriging 2.0 (#415) adds a fixed jitter (gauss 1e-9, matern5_2 1e-10) to the correlation
+# diagonal of noise-free fits, in the optimization and in the objective functions
+# (logLikelihoodFun, leaveOneOutVec, ...); the committed model has none. An exact comparison
+# with an external reference needs with_chol_jitter(0, { ... }). No-op before 2.0.
+with_chol_jitter <- function(value, expr) {
+  ns <- asNamespace("rlibkriging")
+  if (!exists("linalg_set_chol_jitter", envir = ns, inherits = FALSE)) return(invisible(expr))
+  old <- get("linalg_get_chol_jitter", envir = ns)()
+  get("linalg_set_chol_jitter", envir = ns)(value)
+  on.exit(get("linalg_set_chol_jitter", envir = ns)(old), add = TRUE)
+  invisible(expr)
 }
 
 # ---- data and metrics -----------------------------------------------------------------
