@@ -59,6 +59,12 @@ binding gives the same numbers as Python, for every class and fit method.
 |---|---|---|---|---|---|---|
 | [noisy-data_Kriging-nugget-noise_python](src/noisy-data_Kriging-nugget-noise_python.py) | python | `Kriging` with `noise="nugget"` or variances | estimated nugget vs known noise variances, replicates, calibrated intervals on the noise-free function | true noise, replicate averaging, interpolating fit | [zip](https://nightly.link/libKriging/gallery/workflows/notebooks/main/executed-master-noisy-data_Kriging-nugget-noise_python.zip) | [Colab](https://colab.research.google.com/github/libKriging/gallery/blob/gh-pages/notebooks/noisy-data_Kriging-nugget-noise_python.ipynb) · [Binder](https://mybinder.org/v2/gh/libKriging/gallery/gh-pages?labpath=notebooks%2Fnoisy-data_Kriging-nugget-noise_python.ipynb) |
 
+### Several outputs
+
+| notebook | binding | kriging type | what it shows | validated against | executed | open in |
+|---|---|---|---|---|---|---|
+| [multi-output-LMC_Kriging_python](src/multi-output-LMC_Kriging_python.py) | python | `Kriging` | a linear model of coregionalization (LMC) for two outputs of different scales, built from one `Kriging` per latent process: mixing matrix, joint predictions, when it helps | dense cokriging, known mixing matrix, independent `Kriging` | [zip](https://nightly.link/libKriging/gallery/workflows/notebooks/main/executed-master-multi-output-LMC_Kriging_python.zip) | [Colab](https://colab.research.google.com/github/libKriging/gallery/blob/gh-pages/notebooks/multi-output-LMC_Kriging_python.ipynb) · [Binder](https://mybinder.org/v2/gh/libKriging/gallery/gh-pages?labpath=notebooks%2Fmulti-output-LMC_Kriging_python.ipynb) |
+
 ### Large datasets
 
 | notebook | binding | kriging type | what it shows | validated against | executed | open in |
