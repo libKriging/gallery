@@ -22,9 +22,10 @@
 #   perturbations of θ̂ (a local optimum was reached). A component θ_j > 5 on
 #   the unit cube is a nearly linear direction whose optimum sits at the upper
 #   bound of θ: moving it further out is allowed to improve the objective;
-# * **global vs local optimum**: the gap between the default single-start fit
-#   and a 20-start fit (warn-level: it measures how often the default fit ends in
-#   a poor local optimum);
+# * **global vs local optimum**: the gap between the default fit (`BFGS4`, 4
+#   starts, since libKriging 2.0; `BFGS`, a single start, before) and a 20-start
+#   fit (warn-level: it measures how often the default fit ends in a poor local
+#   optimum);
 # * **consistency** between `logLikelihood()` and `logLikelihoodFun(theta())`;
 # * the closed-form **leave-one-out** predictions of `leaveOneOutVec` against an
 #   explicit refit without each point (same θ, σ²);
@@ -192,21 +193,25 @@ with compat.chol_jitter(0):
 # %% [markdown]
 # ## Multistart
 #
-# Gap between the default single start and 10 / 20 starts. A large gap means the
-# default fit is unreliable on this kind of problem.
+# Log-likelihood reached by a single start (`BFGS`), by the default optimizer
+# (`BFGS4`, 4 starts, since libKriging 2.0) and by 10 / 20 starts. A large gap
+# between the default and 20 starts means that the default fit is unreliable on this
+# kind of problem.
 
 # %%
 for fname, n in CASES.items():
     tf = TESTS[fname]
     X, y, _, _ = design.dataset(tf, n, seed=7)
     ll1 = lk.Kriging(y, X, "matern5_2", optim="BFGS").logLikelihood()
+    ll_def = lk.Kriging(y, X, "matern5_2").logLikelihood()
     ll10 = lk.Kriging(y, X, "matern5_2", optim="BFGS10").logLikelihood()
     ll20 = lk.Kriging(y, X, "matern5_2", optim="BFGS20").logLikelihood()
     suite.metric(fname, "BFGS", ll=ll1)
+    suite.metric(fname, "default", ll=ll_def)
     suite.metric(fname, "BFGS10", ll=ll10)
     suite.metric(fname, "BFGS20", ll=ll20)
     suite.check_greater(f"{fname}: LL(BFGS10) - LL(BFGS)", ll10 - ll1, -1e-3 * abs(ll1), severity="warn")
-    suite.check_less(f"{fname}: LL(BFGS20) - LL(BFGS) (default fit far from the best optimum)", ll20 - ll1, 1.0,
+    suite.check_less(f"{fname}: LL(BFGS20) - LL(default) (default fit far from the best optimum)", ll20 - ll_def, 1.0,
                severity="warn")
 suite.table().loc[list(CASES)].unstack("package")
 
