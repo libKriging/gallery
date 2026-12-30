@@ -31,12 +31,16 @@
 # * **interpolation**: a noise-free kriging mean reproduces the observations, with
 #   a (near) zero predictive standard deviation at the design points. Error-level
 #   for every kernel but `gauss`: its correlation matrices are notoriously
-#   ill-conditioned, and the numerical jitter libKriging adds to factorize them
-#   breaks exact interpolation (warn-level, with the size of the gap);
+#   ill-conditioned. When the fit ends at a θ where the matrix cannot be
+#   factorized, libKriging adds a numerical nugget to its diagonal, which
+#   breaks exact interpolation (warn-level, with the size of the gap). The
+#   likelihood often has a better optimum elsewhere, that more starts find:
+#   see the last check of the grid on Gramacy & Lee (2012);
 # * **accuracy**: Q² on a test set above a per-function floor for
 #   `matern5_2` / `constant` with a multistart optimizer (`BFGS10`): a
-#   regression shows up here first. The same floor for the default single-start
-#   `BFGS` is warn-level: a single start can end in a poor local optimum of the
+#   regression shows up here first. The same floor for the default optimizer
+#   (`BFGS4`, 4 starts, since libKriging 2.0; `BFGS`, a single start, before) is
+#   warn-level: a few starts can all end in a poor local optimum of the
 #   likelihood (see `objectives-LL-LOO-LMP-gradients_Kriging_python.ipynb`),
 #   which is worth seeing in the report but is not a defect of the model;
 # * **sanity of the fitted hyperparameters**: finite, positive θ and σ²;
@@ -93,7 +97,7 @@ for fname, (n, q2_floor) in CASES.items():
                 continue
             t0 = time.time()
             try:
-                k = lk.Kriging(y, X, kernel, regmodel=trend, optim="BFGS")
+                k = lk.Kriging(y, X, kernel, regmodel=trend)
             except Exception as exc:  # noqa: BLE001
                 suite.check_true(f"{case}: fit", False, detail=str(exc)[:200])
                 continue
@@ -113,11 +117,28 @@ for fname, (n, q2_floor) in CASES.items():
                        severity=sev)
             suite.check_less(f"{case}: stdev(X) ~ 0 (max sd / sd(y))", np.max(sd) / scale, 1e-2, severity=sev)
             if kernel == "matern5_2" and trend == "constant":
-                suite.check_greater(f"{case}: Q2 (single-start BFGS)", res["q2"], q2_floor, severity="warn")
+                suite.check_greater(f"{case}: Q2 (default optimizer)", res["q2"], q2_floor, severity="warn")
                 k10 = lk.Kriging(y, X, kernel, regmodel=trend, optim="BFGS10")
                 res10 = metrics.all_metrics(yt, *predict(k10, Xt)[:2])
                 suite.metric(case, "pylibkriging BFGS10", **res10)
                 suite.check_greater(f"{case}: Q2 (BFGS10)", res10["q2"], q2_floor)
+
+# %% [markdown]
+# With `gauss` on Gramacy & Lee (2012), the likelihood has a poor optimum at a long
+# range, where the correlation matrix is nearly singular: the fit misses the
+# observations. The best optimum is at a short range, and ten starts find it.
+
+# %%
+X, y, Xt, yt = design.dataset(TESTS["gramacy_lee_2012"], CASES["gramacy_lee_2012"][0], n_test=1000, seed=1)
+rows = {}
+for label, kw in {"default": {}, "BFGS10": {"optim": "BFGS10"}}.items():
+    k = lk.Kriging(y, X, "gauss", **kw)
+    rows[label] = {"theta": float(np.ravel(k.theta())[0]), "log-likelihood": k.logLikelihood(),
+                   "max |m(X)-y| / sd(y)": np.max(np.abs(predict(k, X)[0] - y)) / np.std(y),
+                   "Q2": metrics.all_metrics(yt, *predict(k, Xt)[:2])["q2"]}
+suite.check_less("gramacy_lee_2012/gauss/constant: interpolates y with BFGS10 (max |m(X)-y| / sd(y))",
+                 rows["BFGS10"]["max |m(X)-y| / sd(y)"], 1e-4, severity="warn")
+display(pd.DataFrame(rows).T)
 
 # %%
 tab = suite.table().reset_index()

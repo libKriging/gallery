@@ -75,7 +75,8 @@ kh = Kriging(y, X, "matern5_2", "constant", false, "none", "LL", ...
              "heterogeneous", nug * ones(size(y)));
 [m, sd] = kh.predict(Xt, true, false, false);
 out = put(out, name, "noise_fixed_mean", m); out = put(out, name, "noise_fixed_stdev", sd);
-kf = Kriging(y, X, "matern5_2", "constant", false, "BFGS", "LL", [], "nugget");
+% "BFGS4": the default optimizer since libKriging 2.0, that the other bindings use here
+kf = Kriging(y, X, "matern5_2", "constant", false, "BFGS4", "LL", [], "nugget");
 ll = kf.logLikelihood(); out = put(out, name, "nugget_fit_ll", ll);
 m = kf.predict(Xt, false, false, false); out = put(out, name, "nugget_fit_mean", m);
 for meth = {"vecchia", "nystrom"}

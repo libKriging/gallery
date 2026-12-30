@@ -27,7 +27,7 @@
 # | `fixed_sigma2`, `fixed_beta`, `fixed_ll`, `fixed_loo` | `optim="none"`, θ = θ₀ fixed | rel. 1e-8 (error) |
 # | `fixed_mean`, `fixed_stdev` | predict at the first 50 test points | rel. 1e-8 (error) |
 # | `llfun`, `llfun_grad` | `logLikelihoodFun(θ₀)` with gradient | rel. 1e-8 (error) |
-# | `fit_theta`, `fit_ll`, `fit_mean` | default fit (`BFGS`) | rel. 1e-4 (warn: optimizer paths may differ) |
+# | `fit_theta`, `fit_ll`, `fit_mean` | default fit (`BFGS4` since libKriging 2.0, `BFGS` before) | rel. 1e-4 (warn: optimizer paths may differ) |
 # | `sim` | `simulate(nsim=3, seed=123)` at the first 5 test points (5 × 3, column-major) | rel. 1e-8 (warn: RNG may be binding-specific) |
 #
 # Then, on Branin only, every other model class and fit method, so that each

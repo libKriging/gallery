@@ -15,9 +15,10 @@
 # ℝ¹⁰ to ℝ², then a stationary kernel) can find, whereas a per-axis kernel
 # cannot.
 #
-# Checks: finite predictions; with a multistart optimizer, a Q² floor
-# (error-level); the single-start fits compared with plain `Kriging`
-# (warn-level), for two activations (`tanh`, smooth; `selu`, the default, with
+# Checks: finite predictions; a Q² floor with 10 starts (`BFGS10`, error-level) and
+# with 4 (`BFGS4`, the default since libKriging 2.0, warn-level); the single-start
+# fits (`BFGS`) compared with plain `Kriging` (warn-level: a single start often
+# ends in a poor local optimum here), for two activations (`tanh`, smooth; `selu`, the default, with
 # a kink at 0).
 
 # %%
@@ -56,7 +57,7 @@ if compat.has("MLPKriging"):
     res_k = metrics.all_metrics(yt, *pred(kp, Xt))
     suite.metric("projected_branin_10d", "Kriging", **res_k)
     for act in ["tanh", "selu"]:
-        for optim in ["BFGS", "BFGS10"]:
+        for optim in ["BFGS", "BFGS4", "BFGS10"]:
             case = f"MLPKriging({act}, {optim})"
             with suite.check_runs(f"{case}: fit"):
                 t0 = time.time()
@@ -68,8 +69,9 @@ if compat.has("MLPKriging"):
                 res = metrics.all_metrics(yt, m, s)
                 suite.metric("projected_branin_10d", f"MLPKriging {act} {optim}", fit_s=fit_s,
                              ll=float(km.logLikelihood()), **res)
-                if optim == "BFGS10":
-                    suite.check_greater(f"{case}: Q2", res["q2"], 0.8)
+                if optim != "BFGS":
+                    suite.check_greater(f"{case}: Q2", res["q2"], 0.8,
+                                        severity="error" if optim == "BFGS10" else "warn")
                 else:
                     suite.check_greater(f"{case}: Q2 - Q2(Kriging)", res["q2"] - res_k["q2"], -0.1, severity="warn")
     tab = suite.table().loc["projected_branin_10d"]

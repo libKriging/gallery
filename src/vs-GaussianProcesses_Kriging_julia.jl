@@ -9,7 +9,7 @@
 # **Tags.** class: Kriging · kernel: matern5_2 · compared to: GaussianProcesses.jl
 #
 # Default fits on the shared datasets of `data/` (Branin, Hartmann 3, Borehole):
-# JLibKriging (`matern5_2`, constant trend, single start and 10 restarts) against
+# JLibKriging (`matern5_2`, constant trend, default optimizer and 10 starts) against
 # [GaussianProcesses.jl](https://github.com/STOR-i/GaussianProcesses.jl)
 # (Matérn 5/2 ARD, constant mean, MLE), warn-level comparison of Q².
 #
@@ -34,6 +34,9 @@ have_gp = try
     Pkg.add(["GaussianProcesses", "Optim"])
     @eval import GaussianProcesses as GP
     @eval import Optim
+    # GaussianProcesses.jl 0.12.6 and recent versions of PDMats.jl both define `ldiv!` for
+    # a `PDMat`, and Julia cannot choose (MethodError in every fit): define the common case
+    @eval GP.LinearAlgebra.ldiv!(K::GP.PDMats.PDMat, x::AbstractVecOrMat) = GP.LinearAlgebra.ldiv!(GP.LinearAlgebra.cholesky(K), x)
     true
 catch e
     println("GaussianProcesses.jl could not be installed: ", sprint(showerror, e))
