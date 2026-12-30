@@ -244,6 +244,8 @@ the **site** job builds the gallery site from the executed notebooks of the mast
 channel (artifact `site`, for a preview, on every run) and, on `main` with
 libKriging/libKriging as source, force-pushes it as the single commit of the
 `gh-pages` branch (`contents: write` for this job only).
-The initial `tools/baseline/` files come from a local run (Python notebooks only,
-4-core container); to refresh them, commit the `new-baseline/` files of a
-trusted CI run.
+`tools/baseline/metrics-master.csv` comes from the CI run of the pull request that
+updated the notebooks for libKriging 2.0 (code of 2.0.0-rc7, every binding);
+`metrics-release.csv` from a local run of 1.2.2 (Python notebooks only). To refresh
+them, commit the `new-baseline/` files of a trusted CI run, after a review of the
+drifts of its report.
