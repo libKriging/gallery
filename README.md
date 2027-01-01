@@ -191,6 +191,14 @@ mkdir -p executed && cp *.ipynb executed/
 python tools/site.py --notebooks executed --results results --out _site   # then open _site/index.html
 ```
 
+`julia.sh` compiles the given checkout of libKriging. To use the released Julia package
+instead, install it first; the script then only adds the Jupyter kernel:
+
+```sh
+julia -e 'using Pkg; Pkg.add(url="https://github.com/libKriging/JLibKriging.jl", rev="v2.0.0"); Pkg.add(["IJulia", "DelimitedFiles"])'
+tools/install/julia.sh -
+```
+
 The scripts of [`tools/install/`](tools/install) are the ones CI runs; each says
 what it needs (BLAS/LAPACK headers, Octave, R, Julia).
 
